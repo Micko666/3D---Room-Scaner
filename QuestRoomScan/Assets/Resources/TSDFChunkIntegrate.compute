@@ -1,0 +1,73 @@
+// Chunked / hashed TSDF integration for UNBOUNDED scanning.
+// Space is divided into fixed 32^3 voxel chunks, allocated on demand from a slot pool as the user
+// walks. Each integrate pass runs only over the "active" chunks near the headset.
+#pragma kernel Integrate
+#pragma kernel Clear
+
+RWStructuredBuffer<float> _ChunkTSDF;     // [slot*CV + voxelFlat]
+RWStructuredBuffer<float> _ChunkWeight;
+StructuredBuffer<int> _ActiveSlots;       // slots to integrate this pass
+StructuredBuffer<int> _SlotChunkFlat;     // 3 ints (chunk coord) per slot
+StructuredBuffer<int> _ClearSlots;        // freshly allocated slots to zero
+
+Texture2DArray<float> _DepthTex;
+SamplerState sampler_point_clamp;
+
+float4x4 _ReprojMatrix;
+float4   _ZParams;
+float    _VoxelSize;
+float    _Trunc;
+float    _MaxWeight;
+float    _MaxDist;                        // ignore surfaces farther than this (m) — cuts far mirror reflections / through-door junk
+int      _ChunkRes;                       // 32
+
+int3 SlotChunk(int slot) { return int3(_SlotChunkFlat[slot * 3], _SlotChunkFlat[slot * 3 + 1], _SlotChunkFlat[slot * 3 + 2]); }
+
+[numthreads(8, 8, 8)]
+void Integrate(uint3 gid : SV_GroupID, uint3 tid : SV_GroupThreadID)
+{
+    int cr = _ChunkRes, sub = cr / 8;
+    int activeIndex = (int)gid.x / sub;
+    int cgx = (int)gid.x % sub;
+    int3 local = int3(cgx, (int)gid.y, (int)gid.z) * 8 + int3(tid);
+    if (local.x >= cr || local.y >= cr || local.z >= cr) return;
+
+    int slot = _ActiveSlots[activeIndex];
+    int3 gvox = SlotChunk(slot) * cr + local;
+    float3 world = (float3(gvox) + 0.5) * _VoxelSize;
+
+    float4 clip = mul(_ReprojMatrix, float4(world, 1.0));
+    if (clip.w <= 1e-6) return;
+    float3 ndc = clip.xyz / clip.w;
+    float2 uv = ndc.xy * 0.5 + 0.5;
+    if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return;
+    float voxelLinear = (1.0 / (ndc.z + _ZParams.y)) * _ZParams.x;
+    if (voxelLinear <= 0.0) return;
+
+    float dEye = _DepthTex.SampleLevel(sampler_point_clamp, float3(uv, 0.0), 0).r;
+    float dndc = dEye * 2.0 - 1.0;
+    if (dndc >= 0.999999) return;
+    float measured = (1.0 / (dndc + _ZParams.y)) * _ZParams.x;
+    if (measured <= 0.0 || measured > _MaxDist) return;
+
+    float sdf = measured - voxelLinear;
+    if (sdf < -_Trunc) return;
+    float t = clamp(sdf / _Trunc, -1.0, 1.0);
+
+    int bi = slot * (cr * cr * cr) + (local.x + cr * (local.y + cr * local.z));
+    float w = _ChunkWeight[bi];
+    _ChunkTSDF[bi] = (_ChunkTSDF[bi] * w + t) / (w + 1.0);
+    _ChunkWeight[bi] = min(w + 1.0, _MaxWeight);
+}
+
+[numthreads(8, 8, 8)]
+void Clear(uint3 gid : SV_GroupID, uint3 tid : SV_GroupThreadID)
+{
+    int cr = _ChunkRes, sub = cr / 8;
+    int ai = (int)gid.x / sub, cgx = (int)gid.x % sub;
+    int3 local = int3(cgx, (int)gid.y, (int)gid.z) * 8 + int3(tid);
+    if (local.x >= cr || local.y >= cr || local.z >= cr) return;
+    int slot = _ClearSlots[ai];
+    int bi = slot * (cr * cr * cr) + (local.x + cr * (local.y + cr * local.z));
+    _ChunkTSDF[bi] = 0.0; _ChunkWeight[bi] = 0.0;
+}

@@ -1,0 +1,51 @@
+// Milestone 1 — image-based TSDF integration from Meta's Environment Depth.
+// One thread per voxel (no atomics): project the voxel into the depth image via the
+// reprojection matrix that EnvironmentDepthManager publishes, compare the voxel's linear
+// depth to the measured depth, and fold a truncated signed distance into a running average.
+#pragma kernel Integrate
+
+RWStructuredBuffer<float> _TSDF;     // running-average truncated signed distance, [-1,1]
+RWStructuredBuffer<float> _Weight;   // accumulation weight per voxel
+
+Texture2DArray<float> _DepthTex;     // Meta _EnvironmentDepthTexture (slice 0 = left eye)
+SamplerState sampler_point_clamp;
+
+float4x4 _ReprojMatrix;              // world -> depth clip (eye 0)
+float4   _ZParams;                   // Meta _EnvironmentDepthZBufferParams (x,y used)
+float3   _VolumeOrigin;              // world pos of voxel (0,0,0) corner
+float    _VoxelSize;
+float    _Trunc;                     // truncation distance (meters)
+float    _MaxWeight;
+int3     _Dims;
+
+[numthreads(4,4,4)]
+void Integrate(uint3 id : SV_DispatchThreadID)
+{
+    if (id.x >= (uint)_Dims.x || id.y >= (uint)_Dims.y || id.z >= (uint)_Dims.z) return;
+    int idx = (int)id.x + _Dims.x * ((int)id.y + _Dims.y * (int)id.z);
+
+    float3 world = _VolumeOrigin + (float3(id) + 0.5) * _VoxelSize;
+    float4 clip = mul(_ReprojMatrix, float4(world, 1.0));
+    if (clip.w <= 1e-6) return;
+    float3 ndc = clip.xyz / clip.w;
+    float2 uv = ndc.xy * 0.5 + 0.5;
+    if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return;
+
+    // voxel's own linear depth (same formula Meta uses for the measured sample)
+    float voxelLinear = (1.0 / (ndc.z + _ZParams.y)) * _ZParams.x;
+    if (voxelLinear <= 0.0) return;
+
+    float dEye = _DepthTex.SampleLevel(sampler_point_clamp, float3(uv, 0.0), 0).r;
+    float dndc = dEye * 2.0 - 1.0;
+    if (dndc >= 0.999999) return;        // no depth data here (sky/invalid)
+    float measured = (1.0 / (dndc + _ZParams.y)) * _ZParams.x;
+    if (measured <= 0.0) return;
+
+    float sdf = measured - voxelLinear;  // + : voxel in front of surface (empty), - : behind
+    if (sdf < -_Trunc) return;           // occluded well behind the surface -> don't touch
+    float t = clamp(sdf / _Trunc, -1.0, 1.0);
+
+    float w = _Weight[idx];
+    _TSDF[idx]   = (_TSDF[idx] * w + t) / (w + 1.0);
+    _Weight[idx] = min(w + 1.0, _MaxWeight);
+}

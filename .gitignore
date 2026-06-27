@@ -1,0 +1,77 @@
+# ============================================================
+#  3D Room Scanner — .gitignore
+#  Keep SOURCE (scripts, shaders, C#, Unity settings, docs).
+#  Exclude everything generated / huge / data (GitHub rejects >100MB files).
+# ============================================================
+
+# ---- Unity generated (NEVER commit) ----
+QuestRoomScan/Library/
+QuestRoomScan/Temp/
+QuestRoomScan/Obj/
+QuestRoomScan/obj/
+QuestRoomScan/Build/
+QuestRoomScan/Builds/
+QuestRoomScan/Logs/
+QuestRoomScan/UserSettings/
+QuestRoomScan/MemoryCaptures/
+QuestRoomScan/.vs/
+QuestRoomScan/*.csproj
+QuestRoomScan/*.sln
+QuestRoomScan/project_files.txt
+
+# ---- Android / Gradle / Maven generated ----
+.gradle/
+.kotlin/
+build/
+app/build/
+target/
+local.properties
+*.iml
+.idea/
+.externalNativeBuild/
+.cxx/
+captures/
+
+# ---- Big binaries / archives / 3D data (download or regenerate) ----
+*.zip
+*.apk
+*.aar
+*.so
+tools/brush/
+quest_scans/
+*.ply
+*.obj
+*.glb
+*.gltf
+*.fbx
+*.exr
+*.mtl
+*.blend
+*.blend1
+
+# Reconstruction outputs / workspaces
+splat/
+splat_data/
+colmap/
+
+# ---- Logs ----
+*.log
+scan_logcat*.txt
+pkg.log
+
+# ---- Python ----
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+
+# ---- Editor / OS ----
+.DS_Store
+Thumbs.db
+shot_*.png
+*.tmp
+
+# Unity native build temp
+QuestRoomScan/.utmp/
+QuestRoomScan/.cxx/

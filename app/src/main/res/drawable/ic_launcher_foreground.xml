@@ -1,0 +1,34 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Isometric cube wireframe (the scanned volume) -->
+    <path
+        android:pathData="M54,24 L82,40 L82,72 L54,88 L26,72 L26,40 Z"
+        android:strokeColor="#22D3A6"
+        android:strokeWidth="3.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M54,56 L82,40 M54,56 L26,40 M54,56 L54,88"
+        android:strokeColor="#22D3A6"
+        android:strokeWidth="3.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+
+    <!-- Point-cloud dots at the cube corners -->
+    <path android:fillColor="#FFFFFF" android:pathData="M54,21.5 a2.5,2.5 0 1,0 0.01,0 z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M82,37.5 a2.5,2.5 0 1,0 0.01,0 z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M26,37.5 a2.5,2.5 0 1,0 0.01,0 z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M82,69.5 a2.5,2.5 0 1,0 0.01,0 z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M26,69.5 a2.5,2.5 0 1,0 0.01,0 z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M54,85.5 a2.5,2.5 0 1,0 0.01,0 z" />
+    <path android:fillColor="#22D3A6" android:pathData="M54,53.5 a2.5,2.5 0 1,0 0.01,0 z" />
+
+    <!-- Scattered scan samples -->
+    <path android:fillColor="#3B82F6" android:pathData="M40,32 a1.8,1.8 0 1,0 0.01,0 z" />
+    <path android:fillColor="#3B82F6" android:pathData="M70,60 a1.8,1.8 0 1,0 0.01,0 z" />
+    <path android:fillColor="#3B82F6" android:pathData="M44,76 a1.8,1.8 0 1,0 0.01,0 z" />
+</vector>
